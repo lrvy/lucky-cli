@@ -1,0 +1,13 @@
+# credentials — never commit (repo-root copies of the live config)
+/config.json
+/token.json
+*.key
+*.pem
+
+# python
+__pycache__/
+*.pyc
+
+# misc
+.DS_Store
+*.log

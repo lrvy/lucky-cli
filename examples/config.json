@@ -1,0 +1,9 @@
+{
+  "base_url": "http://127.0.0.1:16601",
+  "ssh_host": "",
+  "ssh_port": "22",
+  "ssh_key": "",
+  "open_token": "",
+  "user": "",
+  "password": ""
+}
