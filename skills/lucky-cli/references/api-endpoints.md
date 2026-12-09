@@ -7,7 +7,7 @@
 **主路径(OpenToken,静态 32 位,推荐)**:请求头 `openToken: <32位>` 或 URL
 `?openToken=<32位>`。开启开关:设置→高级→OpenToken;也可 API 操作:PUT
 `/api/baseconfigure`(完整对象)改 `EnableOpenToken=true`、`OpenToken=<32位>`、
-`OpenTokenConfirmed=true`。
+`OpenTokenConfirmed=true`。本实例已启用,token 在 `/opt/data/.lucky-cli/config.json`。
 
 **回退路径(账号密码 → JWT)**:账号是 **root**(不是 admin)。
 1. `GET /api/login/challenge` 请求头必须带 `Lucky-Login-Session: <32字节随机hex>`
@@ -102,8 +102,22 @@ ListenIP, ListenPort, EnableTLS, Enable, Http3, CorazaWAF, ...(以 `rp list -j` 
 | `/api/stunrule/enable?enable=&key=` | GET | 开关 |
 | `/api/ipfliter/list` (注意拼写 ipfliter) | GET | IP 过滤规则 |
 | `/api/ipfliter/porttrap/blockedips` | GET | 端口诱捕黑名单 |
-| `/api/frp/list` `/api/cloudflared/list` `/api/coraza/list` | GET/PUT | FRP/Cloudflared/Coraza |
+| `/api/frp/list` `/api/cloudflared/list` | GET/PUT | FRP/Cloudflared |
 | `/api/status/host-overview` `/api/status/host-processes` | GET | 主机状态 |
+
+## Coraza WAF(内置 WAF 模块)
+模块清单确认存在 `coraza`(万吉 Docker 版自带);`GET /api/coraza/list` 返回 `{"list":null}` = 尚未创建实例。
+| 端点 | 方法 | 说明 |
+|---|---|---|
+| `/api/coraza/list` | GET/POST/PUT | 实例列表 / 新建 / 更新(完整实例对象) |
+| `/api/coraza/list/{key}` | GET/DELETE | 实例详情 / 删除 |
+| `/api/coraza/instancelist` | GET | 简化列表(子规则里选实例用) |
+| `/api/coraza/OWASPCoreRuleset` | GET | 内置 CRS 文件清单(27 个:`REQUEST-901-INITIALIZATION.conf` … `RESPONSE-980-CORRELATION.conf`) |
+| `/api/coraza/logs?pageSize=&page=` | GET | WAF 拦截日志 |
+| `/api/coraza/instanceorderadjustment` | PUT | 实例排序 |
+- 实例对象字段(取自前端源码默认值):`{Key:"", Name:"", Enable:true, InboundScoreThreshold:6, OutboundScoreThreshold:4, CorazaWAFConfigList:[], RuleExclusions:[]}`;`CorazaWAFConfigList` 每项形如 `{Type:"str"|"file"|"OWASPCoreRuleset", Param:<规则文本|文件路径|CRS 文件名串>, Remark:""}`。
+- 绑定:主规则 JSON 里 `CorazaWAF: true` + `CorazaWAFInstance: <实例 Key>`(两字段本来就在主规则对象里)。**实例创建/绑定流程尚未在本实例实测**,启用前先在 UI 或一条测试规则上验证,并注意 MtPhotos 大文件上传等误报源。
+- 选型(用户问过 Coraza vs SafeLine 雷池社区版):Coraza 零新增容器、随 Lucky 升级、OWASP CRS 正则规则;SafeLine 语义引擎误报更少、有 CC/Bot 防护与可视化白名单,但要独立容器栈(~2GB 内存)、**社区版限 10 站点 + 单线程 + 禁商用**。家庭 NAS 场景先用 Coraza,确需防 CC/爬虫再叠 SafeLine。
 
 ## Docker(内置 docker 管理模块)
 `/api/docker/*`:containers(CRUD/start/stop/restart/logs/stats/files)、images(pull/
