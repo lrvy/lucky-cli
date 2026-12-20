@@ -88,6 +88,9 @@ Lucky 的 Web UI 默认拒绝非局域网 IP。若 CLI 运行在其他主机上,
 ```bash
 ./lucky_cli.py rp list                          # 反向代理规则列表
 ./lucky_cli.py rp list -j                       # 原始 JSON
+./lucky_cli.py rp subs                          # 子规则：域名 -> 后端、隐藏字段、LastErrMsg
+./lucky_cli.py rp sub-add --domain x.example.top --location http://127.0.0.1:8080 -y
+./lucky_cli.py rp sub-rm --domain x.example.top -y
 ./lucky_cli.py rp disable <RuleKey> -y          # 停用一条规则
 ./lucky_cli.py ddns sync <TaskKey> -y           # 强制 DDNS 更新
 ./lucky_cli.py ssl list                         # 证书及到期时间

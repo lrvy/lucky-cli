@@ -88,6 +88,9 @@ Examples:
 ```bash
 ./lucky_cli.py rp list                          # reverse proxy rules
 ./lucky_cli.py rp list -j                       # raw JSON
+./lucky_cli.py rp subs                          # sub-rules: domain -> backend, hidden flags, LastErrMsg
+./lucky_cli.py rp sub-add --domain x.example.top --location http://127.0.0.1:8080 -y
+./lucky_cli.py rp sub-rm --domain x.example.top -y
 ./lucky_cli.py rp disable <RuleKey> -y             # disable a rule
 ./lucky_cli.py ddns sync <TaskKey> -y              # force DDNS update
 ./lucky_cli.py ssl list                         # certs + expiry

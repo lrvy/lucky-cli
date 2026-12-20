@@ -54,7 +54,10 @@ python3 ... raw GET /api/webservice/rules                                    # �
 ## 常用命令
 | 命令 | 说明 |
 |---|---|
-| `rp list / rp enable|disable KEY [GROUP] / rp delete KEY / rp logs` | 反代(webservice)规则 |
+| `rp list / rp enable|disable KEY [GROUP] / rp delete KEY / rp logs` | 反代(webservice)规则（主规则字段） |
+| `rp subs [RULEKEY]` | 列出子规则：Domain → Locations、Enable、BasicAuth、隐藏字段、**LastErrMsg** |
+| `rp sub-add --domain D --location URL [--skip-verify] [--use-target-host] -y` | 新增子规则（深拷贝现有子规则为模板，新 Key，自动去重） |
+| `rp sub-rm --domain D -y` | 删除子规则 |
 | `pf list / pf enable|disable KEY / pf delete KEY` | 端口转发 |
 | `ddns list / ddns enable|disable KEY / ddns sync KEY` | DDNS(手动同步=`manualSync`) |
 | `ssl list / ssl sync [KEY]` | ACME 证书 |
