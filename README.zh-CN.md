@@ -124,4 +124,4 @@ CLI 的状态保存在单一目录,按以下顺序解析:
 
 ## 许可证
 
-GPL-3.0,Copyright © 2026 lrvy —— 见 [LICENSE](LICENSE)。
+MITNC-1.0（MIT + NO CLAUDE），Copyright © 2026 lrvy —— 见 [LICENSE](LICENSE)。

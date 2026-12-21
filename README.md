@@ -124,4 +124,4 @@ A ready-to-install [Hermes Agent](https://hermes-agent.nousresearch.com/docs) sk
 
 ## License
 
-GPL-3.0, Copyright © 2026 lrvy — see [LICENSE](LICENSE).
+MITNC-1.0 (MIT + NO CLAUDE), Copyright © 2026 lrvy — see [LICENSE](LICENSE).

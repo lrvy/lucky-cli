@@ -3,7 +3,7 @@ name: lucky-cli
 description: "Use when managing Lucky on Unraid via its admin API."
 version: 1.1.0
 author: Hermes Agent (lrvy)
-license: GPL-3.0
+license: LicenseRef-MITNC-1.0
 metadata:
   hermes:
     tags: [unraid, lucky, reverse-proxy, ddns, api, cli]
