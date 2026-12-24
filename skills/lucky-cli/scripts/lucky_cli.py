@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lucky_cli — CLI for the Lucky (gdy666) admin API (v3.x, e.g. 3.8.1).
 
-Copyright (C) 2026 lrvy. Released under GPL-3.0.
+Copyright (C) 2026 lrvy. Released under MITNC-1.0 (LicenseRef-MITNC-1.0).
 
 Reverse-engineered from Lucky's own Vue3 admin frontend bundles; every endpoint
 and payload shape below matches what the web UI itself calls.
@@ -389,6 +389,35 @@ def cmd_modules(base, cfg, args):
         print(" ".join(mods))
 
 
+HIDDEN_SUB_FIELDS = ("LocationInsecureSkipVerify", "UseTargetHost")
+ALNUM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+
+def sub_table_rows(rule):
+    """Flatten a rule's ProxyList into one row per sub-rule (domain->backend)."""
+    out = []
+    for s in (rule.get("ProxyList") or []):
+        hidden = ",".join(k for k in HIDDEN_SUB_FIELDS if s.get(k))
+        out.append({
+            "Domain": ",".join(s.get("Domains") or []),
+            "Locations": ",".join(s.get("Locations") or []),
+            "Enable": s.get("Enable"),
+            "BasicAuth": s.get("EnableBasicAuth"),
+            "Hidden": hidden,
+            "LastErrMsg": (s.get("LastErrMsg") or "")[:60],
+            "Key": s.get("Key", ""),
+        })
+    return out
+
+
+def find_rule_key(base, cfg, token):
+    """Return the RuleKey of the single webservice rule (or None)."""
+    status, data = call("GET", "/api/webservice/rules", base, cfg, token)
+    require_ok(status, data, "rules")
+    items = rows_of(data)
+    return items[0].get("RuleKey") if items else None
+
+
 def cmd_rp(base, cfg, args, token):
     if args.action == "list":
         status, data = call("GET", "/api/webservice/rules", base, cfg, token)
@@ -396,6 +425,116 @@ def cmd_rp(base, cfg, args, token):
         items = rows_of(data)
         print_table(items, ["RuleKey", "RuleName", "ListenIP", "ListenPort",
                             "Network", "EnableTLS", "Enable"], args.json)
+    elif args.action == "subs":
+        status, data = call("GET", "/api/webservice/rules", base, cfg, token)
+        require_ok(status, data, "rp subs")
+        rows = []
+        for rule in rows_of(data):
+            if args.key and rule.get("RuleKey") != args.key:
+                continue
+            for r in sub_table_rows(rule):
+                r["Rule"] = rule.get("RuleKey", "")
+                rows.append(r)
+        print_table(rows, ["Rule", "Domain", "Locations", "Enable", "BasicAuth",
+                           "Hidden", "LastErrMsg"], args.json)
+    elif args.action == "sub-add":
+        need_yes(args, f"rp sub-add {args.domain}")
+        if not args.domain or not args.locations:
+            die("rp sub-add needs --domain and at least one --location")
+        rkey = args.key or find_rule_key(base, cfg, token)
+        if not rkey:
+            die("no webservice rule found")
+        status, data = call("GET", "/api/webservice/rules", base, cfg, token)
+        require_ok(status, data, "rules")
+        rule = next((r for r in rows_of(data) if r.get("RuleKey") == rkey), None)
+        if rule is None:
+            die(f"rule {rkey} not found")
+        subs = rule.get("ProxyList") or []
+        if any(args.domain in (s.get("Domains") or []) for s in subs):
+            die(f"domain {args.domain} already exists")
+        if not subs:
+            die("rule has no existing sub-rule to use as a template")
+        tmpl = json.loads(json.dumps(subs[-1]))
+        tmpl["Key"] = "".join(secrets.choice(ALNUM) for _ in range(16))
+        tmpl["Domains"] = [args.domain]
+        tmpl["Locations"] = list(args.locations)
+        tmpl["Remark"] = args.remark or args.domain.split(".")[0]
+        tmpl["Enable"] = True
+        tmpl["EnableBasicAuth"] = False
+        tmpl["BasicAuthUserList"] = ""
+        if args.skip_verify:
+            tmpl["LocationInsecureSkipVerify"] = True
+        if args.use_target_host:
+            tmpl["UseTargetHost"] = True
+        subs.append(tmpl)
+        rule["ProxyList"] = subs
+        status, data = call("PUT", f"/api/webservice/rule/{rkey}", base, cfg, token,
+                            body=rule, timeout=30)
+        require_ok(status, data, "rp sub-add")
+        print(f"added {args.domain} -> {','.join(args.locations)} (sub key {tmpl['Key']})")
+    elif args.action == "sub-set":
+        need_yes(args, f"rp sub-set {args.domain}")
+        if not args.domain:
+            die("rp sub-set needs --domain")
+        rkey = args.key or find_rule_key(base, cfg, token)
+        status, data = call("GET", "/api/webservice/rules", base, cfg, token)
+        require_ok(status, data, "rules")
+        rule = next((r for r in rows_of(data) if r.get("RuleKey") == rkey), None)
+        if rule is None:
+            die(f"rule {rkey} not found")
+        subs = rule.get("ProxyList") or []
+        target = next((s for s in subs if args.domain in (s.get("Domains") or [])), None)
+        if target is None:
+            die(f"domain {args.domain} not found")
+        changed = []
+        # The two hidden per-sub-rule TLS/Host switches are absent from GET
+        # responses, so they must be written on PUT.  --skip-verify /
+        # --no-skip-verify set and clear LocationInsecureSkipVerify (a
+        # self-signed HTTPS backend without IP SAN fails x509 validation
+        # until this is on); --use-target-host / --no-use-target-host do the
+        # same for UseTargetHost.
+        for flag, field in (("skip_verify", "LocationInsecureSkipVerify"),
+                            ("use_target_host", "UseTargetHost")):
+            val = getattr(args, flag, None)
+            if val is True:
+                target[field] = True
+                changed.append(f"{field}=true")
+            elif val is False:
+                target.pop(field, None)
+                changed.append(f"{field}=off")
+        if args.locations:
+            target["Locations"] = list(args.locations)
+            changed.append("Locations=" + ",".join(args.locations))
+        if args.enable is not None:
+            target["Enable"] = bool(args.enable)
+            changed.append(f"Enable={bool(args.enable)}")
+        if not changed:
+            die("rp sub-set needs at least one of --skip-verify/--no-skip-verify/"
+                "--use-target-host/--no-use-target-host/--location/--enable/--disable")
+        status, data = call("PUT", f"/api/webservice/rule/{rkey}", base, cfg, token,
+                            body=rule, timeout=30)
+        require_ok(status, data, "rp sub-set")
+        print(f"updated {args.domain}: {' '.join(changed)}")
+        print("note: Lucky only loads a changed rule on restart — run `docker restart lucky`")
+    elif args.action == "sub-rm":
+        need_yes(args, f"rp sub-rm {args.domain}")
+        if not args.domain:
+            die("rp sub-rm needs --domain")
+        rkey = args.key or find_rule_key(base, cfg, token)
+        status, data = call("GET", "/api/webservice/rules", base, cfg, token)
+        require_ok(status, data, "rules")
+        rule = next((r for r in rows_of(data) if r.get("RuleKey") == rkey), None)
+        if rule is None:
+            die(f"rule {rkey} not found")
+        subs = rule.get("ProxyList") or []
+        kept = [s for s in subs if args.domain not in (s.get("Domains") or [])]
+        if len(kept) == len(subs):
+            die(f"domain {args.domain} not found")
+        rule["ProxyList"] = kept
+        status, data = call("PUT", f"/api/webservice/rule/{rkey}", base, cfg, token,
+                            body=rule, timeout=30)
+        require_ok(status, data, "rp sub-rm")
+        print(f"removed {args.domain}")
     elif args.action in ("enable", "disable"):
         need_yes(args, f"rp {args.action} {args.key}")
         group = args.group
@@ -626,9 +765,26 @@ def build_parser():
         s = sub.add_parser(name, parents=[common])
         s.add_argument("action", choices=["list", "enable", "disable", "delete",
                                           "sync", "wake", "shutdown", "trigger",
-                                          "logs"])
+                                          "logs"] + (["subs", "sub-add", "sub-set", "sub-rm"] if name == "rp" else []))
         s.add_argument("key", nargs="?")
         s.add_argument("--group")
+        if name == "rp":
+            s.add_argument("--domain", help="sub-rule domain (e.g. music.bitflip.top)")
+            s.add_argument("--location", action="append", dest="locations",
+                           help="backend URL; repeatable")
+            s.add_argument("--remark")
+            s.add_argument("--skip-verify", action="store_true", default=None,
+                           help="set LocationInsecureSkipVerify")
+            s.add_argument("--no-skip-verify", action="store_false", dest="skip_verify",
+                           help="clear LocationInsecureSkipVerify")
+            s.add_argument("--use-target-host", action="store_true", default=None,
+                           help="set UseTargetHost")
+            s.add_argument("--no-use-target-host", action="store_false", dest="use_target_host",
+                           help="clear UseTargetHost")
+            s.add_argument("--enable", action="store_true", default=None,
+                           help="sub-set: enable the sub-rule")
+            s.add_argument("--disable", action="store_false", dest="enable",
+                           help="sub-set: disable the sub-rule")
         s.set_defaults(_module=name)
 
     sp = sub.add_parser("logs", parents=[common])

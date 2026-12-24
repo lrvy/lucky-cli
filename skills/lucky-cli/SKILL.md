@@ -57,6 +57,7 @@ python3 ... raw GET /api/webservice/rules                                    # �
 | `rp list / rp enable|disable KEY [GROUP] / rp delete KEY / rp logs` | 反代(webservice)规则（主规则字段） |
 | `rp subs [RULEKEY]` | 列出子规则：Domain → Locations、Enable、BasicAuth、隐藏字段、**LastErrMsg** |
 | `rp sub-add --domain D --location URL [--skip-verify] [--use-target-host] -y` | 新增子规则（深拷贝现有子规则为模板，新 Key，自动去重） |
+| `rp sub-set --domain D [--skip-verify\|--no-skip-verify] [--use-target-host\|--no-use-target-host] [--location URL] [--enable\|--disable] -y` | 改已有子规则的隐藏字段/Locations/Enable（PUT 整条规则，需重启 lucky 生效） |
 | `rp sub-rm --domain D -y` | 删除子规则 |
 | `pf list / pf enable|disable KEY / pf delete KEY` | 端口转发 |
 | `ddns list / ddns enable|disable KEY / ddns sync KEY` | DDNS(手动同步=`manualSync`) |
